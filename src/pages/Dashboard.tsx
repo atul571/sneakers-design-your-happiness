@@ -1,26 +1,31 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { motion } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { supabase } from "@/integrations/supabase/client";
 import { useToast } from "@/hooks/use-toast";
 import { useCustomizerStore } from "@/lib/store";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { ProductSelector } from "@/components/customizer/ProductSelector";
 import { CustomizationPanel } from "@/components/customizer/CustomizationPanel";
 import { PreviewCanvas } from "@/components/customizer/PreviewCanvas";
 import { DesignGallery } from "@/components/customizer/DesignGallery";
 import { AIAssistant } from "@/components/customizer/AIAssistant";
-import { Footprints, LogOut, Save, Sparkles } from "lucide-react";
+import { Footprints, LogOut, Save, Loader2 } from "lucide-react";
+import { mockApi, MockDesign } from "@/lib/mockApi";
+
+interface CurrentUser {
+  id: string;
+  email: string;
+}
 
 export default function Dashboard() {
   const [designName, setDesignName] = useState("");
   const [designTags, setDesignTags] = useState("");
   const [isSaveDialogOpen, setIsSaveDialogOpen] = useState(false);
+  const [currentUser, setCurrentUser] = useState<CurrentUser | null>(null);
   const navigate = useNavigate();
   const { toast } = useToast();
   const queryClient = useQueryClient();
@@ -39,52 +44,47 @@ export default function Dashboard() {
     removeDesign,
   } = useCustomizerStore();
 
-  // Fetch products
+  useEffect(() => {
+    let isMounted = true;
+
+    const loadUser = async () => {
+      const user = await mockApi.getCurrentUser();
+      if (!isMounted) return;
+
+      if (!user) {
+        navigate("/login", { replace: true });
+        return;
+      }
+
+      setCurrentUser({ id: user.id, email: user.email });
+    };
+
+    loadUser();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [navigate]);
+
   const { data: products } = useQuery({
     queryKey: ["products"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("products").select("*");
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => mockApi.getProducts(),
   });
 
-  // Fetch colors
   const { data: colors } = useQuery({
     queryKey: ["colors"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("colors").select("*");
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => mockApi.getColors(),
   });
 
-  // Fetch materials
   const { data: materials } = useQuery({
     queryKey: ["materials"],
-    queryFn: async () => {
-      const { data, error } = await supabase.from("materials").select("*");
-      if (error) throw error;
-      return data;
-    },
+    queryFn: () => mockApi.getMaterials(),
   });
 
-  // Fetch user's designs
   const { data: userDesigns } = useQuery({
-    queryKey: ["designs"],
-    queryFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Not authenticated");
-
-      const { data, error } = await supabase
-        .from("designs")
-        .select("*")
-        .eq("user_id", user.id)
-        .order("created_at", { ascending: false });
-
-      if (error) throw error;
-      return data;
-    },
+    queryKey: ["designs", currentUser?.id],
+    queryFn: () => mockApi.getDesigns(currentUser!.id),
+    enabled: Boolean(currentUser),
   });
 
   useEffect(() => {
@@ -93,31 +93,27 @@ export default function Dashboard() {
     }
   }, [userDesigns, setDesigns]);
 
-  // Save design mutation
   const saveDesignMutation = useMutation({
     mutationFn: async () => {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (!user) throw new Error("Not authenticated");
+      if (!currentUser) throw new Error("Not authenticated");
       if (!selectedProduct) throw new Error("No product selected");
+      if (!designName.trim()) throw new Error("Please give your design a name");
 
-      const { data, error } = await supabase
-        .from("designs")
-        .insert({
-          user_id: user.id,
-          product_id: selectedProduct.id,
-          name: designName,
-          customizations,
-          tags: designTags.split(",").map((t) => t.trim()).filter(Boolean),
-        })
-        .select()
-        .single();
-
-      if (error) throw error;
-      return data;
+      return mockApi.saveDesign({
+        userId: currentUser.id,
+        productId: selectedProduct.id,
+        name: designName.trim(),
+        customizations,
+        customText,
+        tags: designTags
+          .split(",")
+          .map((tag) => tag.trim())
+          .filter(Boolean),
+      });
     },
-    onSuccess: (data) => {
-      addDesign(data);
-      queryClient.invalidateQueries({ queryKey: ["designs"] });
+    onSuccess: (savedDesign) => {
+      addDesign(savedDesign);
+      queryClient.invalidateQueries({ queryKey: ["designs", currentUser?.id] });
       setIsSaveDialogOpen(false);
       setDesignName("");
       setDesignTags("");
@@ -129,36 +125,43 @@ export default function Dashboard() {
     onError: (error: any) => {
       toast({
         title: "Save failed",
-        description: error.message,
+        description: error.message || "Unable to save design",
         variant: "destructive",
       });
     },
   });
 
-  // Delete design mutation
   const deleteDesignMutation = useMutation({
     mutationFn: async (id: string) => {
-      const { error } = await supabase.from("designs").delete().eq("id", id);
-      if (error) throw error;
+      await mockApi.deleteDesign(id);
     },
-    onSuccess: (_, id) => {
+    onSuccess: (_data, id) => {
       removeDesign(id);
-      queryClient.invalidateQueries({ queryKey: ["designs"] });
+      queryClient.invalidateQueries({ queryKey: ["designs", currentUser?.id] });
+    },
+    onError: (error: any) => {
+      toast({
+        title: "Delete failed",
+        description: error.message || "Could not delete design",
+        variant: "destructive",
+      });
     },
   });
 
   const handleLogout = async () => {
-    await supabase.auth.signOut();
+    await mockApi.logout();
     navigate("/login");
   };
 
-  const handleLoadDesign = (design: any) => {
+  const handleLoadDesign = (design: MockDesign) => {
     const product = products?.find((p) => p.id === design.product_id);
     if (product) {
       setSelectedProduct(product);
-      Object.entries(design.customizations).forEach(([part, value]: [string, any]) => {
+      resetCustomizations();
+      Object.entries(design.customizations).forEach(([part, value]) => {
         updateCustomization(part, value);
       });
+      setCustomText(design.custom_text || "");
       toast({
         title: "Design loaded",
         description: `"${design.name}" is now active`,
@@ -171,6 +174,10 @@ export default function Dashboard() {
       Object.entries(suggestion.customizations).forEach(([part, value]: [string, any]) => {
         updateCustomization(part, value);
       });
+    }
+
+    if (suggestion.text) {
+      setCustomText(suggestion.text);
     }
   };
 
@@ -186,9 +193,16 @@ export default function Dashboard() {
     setIsSaveDialogOpen(true);
   };
 
+  if (!currentUser) {
+    return (
+      <div className="min-h-screen flex items-center justify-center">
+        <Loader2 className="w-8 h-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
     <div className="min-h-screen bg-background">
-      {/* Header */}
       <header className="border-b bg-card/50 backdrop-blur-sm sticky top-0 z-50">
         <div className="container mx-auto px-4 h-16 flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -216,7 +230,6 @@ export default function Dashboard() {
         </div>
       </header>
 
-      {/* Main Content */}
       <div className="container mx-auto px-4 py-8">
         <Tabs defaultValue="customizer" className="space-y-8">
           <TabsList className="grid w-full max-w-md mx-auto grid-cols-2">
@@ -226,7 +239,6 @@ export default function Dashboard() {
 
           <TabsContent value="customizer" className="space-y-8">
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
-              {/* Left Sidebar - Product & Customization */}
               <div className="lg:col-span-1 space-y-6">
                 <ProductSelector
                   products={products || []}
@@ -247,7 +259,6 @@ export default function Dashboard() {
                 )}
               </div>
 
-              {/* Center - Preview Canvas */}
               <div className="lg:col-span-2 space-y-6">
                 <div className="aspect-[16/10] w-full">
                   <PreviewCanvas
@@ -257,7 +268,6 @@ export default function Dashboard() {
                   />
                 </div>
 
-                {/* AI Assistant */}
                 {selectedProduct && (
                   <AIAssistant
                     onApplySuggestion={handleAISuggestion}
@@ -278,7 +288,6 @@ export default function Dashboard() {
         </Tabs>
       </div>
 
-      {/* Save Dialog */}
       <Dialog open={isSaveDialogOpen} onOpenChange={setIsSaveDialogOpen}>
         <DialogContent>
           <DialogHeader>

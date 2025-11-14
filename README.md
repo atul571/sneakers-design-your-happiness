@@ -22,9 +22,8 @@ A fully functional, interactive web application for customizing and previewing e
 - **Data Fetching**: TanStack Query
 - **UI Library**: Shadcn with Tailwind CSS
 - **Animations**: Framer Motion
-- **Backend**: Lovable Cloud (Supabase)
-- **Database**: PostgreSQL with Row Level Security
-- **AI**: Lovable AI Gateway (Gemini 2.5 Flash)
+- **Data Layer**: Local mock API with JWT + bcrypt + browser storage
+- **AI Suggestions**: On-device rule-based prompt interpreter
 
 ## 🎨 Design System
 
@@ -93,18 +92,14 @@ src/
 │   ├── customizer/        # Customization components
 │   └── ui/                # Shadcn UI components
 ├── lib/
+│   ├── mockApi.ts        # Local mock backend
 │   └── store.ts          # Zustand state management
 ├── pages/
 │   ├── Index.tsx         # Landing page
 │   ├── Login.tsx         # Login page
 │   ├── Signup.tsx        # Signup page
 │   └── Dashboard.tsx     # Main customizer
-└── integrations/
-    └── supabase/         # Backend integration
-
-supabase/
-└── functions/
-    └── ai-design-suggestions/  # AI endpoint
+└── hooks/                # Reusable hooks
 ```
 
 ## 🚀 Deployment
@@ -116,11 +111,11 @@ The app is deployed on Vercel. Visit the live URL provided in the submission ema
 This project demonstrates:
 - Complex state management with multiple data sources
 - Real-time visual feedback systems
-- AI integration for enhanced UX
-- Secure authentication with RLS policies
+- Lightweight AI-like interactions without external APIs
+- Secure client-side auth flows with mock JWTs
 - Modern React patterns and TypeScript
 - Responsive design principles
 
 ---
 
-Built with ❤️ using Lovable, React, and modern web technologies.
+Built with ❤️ using React, TypeScript, and modern web technologies.

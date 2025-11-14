@@ -29,7 +29,7 @@ export const ProductSelector = ({ products, selectedProduct, onSelect }: Product
             transition={{ delay: index * 0.1 }}
           >
             <Card
-              className={`p-4 cursor-pointer transition-all hover:shadow-lg ${
+              className={`group p-4 cursor-pointer transition-all hover:shadow-lg ${
                 selectedProduct?.id === product.id
                   ? "ring-2 ring-primary shadow-[var(--shadow-primary)]"
                   : "hover:ring-2 hover:ring-primary/50"
@@ -37,11 +37,14 @@ export const ProductSelector = ({ products, selectedProduct, onSelect }: Product
               onClick={() => onSelect(product)}
             >
               <div className="flex items-center gap-4">
-                <div className="w-20 h-20 bg-muted rounded-lg flex items-center justify-center relative overflow-hidden">
-                  <div className="absolute inset-0 bg-gradient-to-br from-primary/20 to-accent/20" />
-                  <span className="relative text-2xl font-bold text-foreground/50">
-                    {product.name.charAt(0)}
-                  </span>
+                <div className="w-24 h-24 bg-muted rounded-lg flex items-center justify-center relative overflow-hidden">
+                  <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-accent/10" />
+                  <img
+                    src={product.base_image || "/placeholder.svg"}
+                    alt={`${product.name} preview`}
+                    className="relative z-10 w-full h-full object-contain transition-transform duration-300 group-hover:scale-105"
+                    loading="lazy"
+                  />
                 </div>
                 <div className="flex-1">
                   <div className="flex items-center gap-2">

@@ -5,8 +5,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
 import { Eye, EyeOff } from "lucide-react";
+import { mockApi } from "@/lib/mockApi";
 
 export default function Signup() {
   const [email, setEmail] = useState("");
@@ -59,12 +59,7 @@ export default function Signup() {
     setIsLoading(true);
 
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email: email.trim(),
-        password,
-      });
-
-      if (error) throw error;
+      await mockApi.signup(email, password);
 
       toast({
         title: "Account created!",

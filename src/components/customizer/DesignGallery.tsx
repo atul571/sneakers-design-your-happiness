@@ -15,6 +15,7 @@ interface Design {
   customizations: Record<string, any>;
   tags: string[];
   created_at: string;
+  custom_text?: string;
 }
 
 interface DesignGalleryProps {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { Loader2 } from "lucide-react";
+import { mockApi } from "@/lib/mockApi";
 
 interface ProtectedRouteProps {
   children: React.ReactNode;
@@ -12,25 +12,31 @@ export const ProtectedRoute = ({ children }: ProtectedRouteProps) => {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
 
   useEffect(() => {
+    let isMounted = true;
+
     const checkAuth = async () => {
       try {
-        const { data: { session } } = await supabase.auth.getSession();
-        setIsAuthenticated(!!session);
+        const user = await mockApi.getCurrentUser();
+        if (!isMounted) return;
+        setIsAuthenticated(Boolean(user));
       } catch (error) {
         console.error("Auth check failed:", error);
         setIsAuthenticated(false);
       } finally {
-        setIsLoading(false);
+        if (isMounted) {
+          setIsLoading(false);
+        }
       }
     };
 
     checkAuth();
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setIsAuthenticated(!!session);
-    });
+    const interval = setInterval(checkAuth, 60_000);
 
-    return () => subscription.unsubscribe();
+    return () => {
+      isMounted = false;
+      clearInterval(interval);
+    };
   }, []);
 
   if (isLoading) {

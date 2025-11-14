@@ -6,7 +6,6 @@ import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Sparkles, Send, Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { supabase } from "@/integrations/supabase/client";
 
 interface AIAssistantProps {
   onApplySuggestion: (suggestion: any) => void;
@@ -18,6 +17,86 @@ export const AIAssistant = ({ onApplySuggestion, productName }: AIAssistantProps
   const [isLoading, setIsLoading] = useState(false);
   const [suggestion, setSuggestion] = useState<any>(null);
   const { toast } = useToast();
+
+  const generateSuggestion = (idea: string) => {
+    const lowerPrompt = idea.toLowerCase();
+
+    const templates = [
+      {
+        id: "summer",
+        keywords: ["summer", "sun", "bright", "beach"],
+        suggestion: {
+          description: `A breezy summer look for ${productName ?? "your sneaker"} with sunny pops and soft neutrals.`,
+          customizations: {
+            upper: { color: "#f97316", material: "canvas" },
+            sole: { color: "#facc15" },
+            laces: { color: "#f9fafb" },
+            swoosh: { color: "#22d3ee" },
+          },
+          text: "SUNNY VIBES",
+        },
+      },
+      {
+        id: "sporty",
+        keywords: ["sport", "sporty", "athletic", "gym"],
+        suggestion: {
+          description: `A performance-ready palette with crisp blues and high-contrast details for ${productName ?? "your sneaker"}.`,
+          customizations: {
+            upper: { color: "#3b82f6", material: "mesh" },
+            sole: { color: "#111827" },
+            laces: { color: "#f9fafb" },
+            swoosh: { color: "#34d399" },
+          },
+          text: "GO FAST",
+        },
+      },
+      {
+        id: "classic",
+        keywords: ["classic", "minimal", "monochrome", "black", "white"],
+        suggestion: {
+          description: `Timeless monochrome styling with leather touches keeps ${productName ?? "the sneaker"} ultra clean.`,
+          customizations: {
+            upper: { color: "#f9fafb", material: "leather" },
+            sole: { color: "#111827" },
+            laces: { color: "#111827" },
+            swoosh: { color: "#4b5563" },
+          },
+          text: "CLASSIC",
+        },
+      },
+      {
+        id: "street",
+        keywords: ["street", "bold", "colorful", "urban"],
+        suggestion: {
+          description: `Bold streetwear energy with vibrant accents and suede highlights for ${productName ?? "this pair"}.`,
+          customizations: {
+            upper: { color: "#a855f7", material: "suede" },
+            sole: { color: "#111827" },
+            laces: { color: "#f472b6" },
+            swoosh: { color: "#f97316" },
+          },
+          text: "CITY BEATS",
+        },
+      },
+    ];
+
+    const matched = templates.find((template) =>
+      template.keywords.some((keyword) => lowerPrompt.includes(keyword))
+    );
+
+    return (
+      matched?.suggestion ?? {
+        description: `A balanced design for ${productName ?? "your sneaker"} with fresh neutrals and a pop of color.`,
+        customizations: {
+          upper: { color: "#10b981", material: "canvas" },
+          sole: { color: "#4b5563" },
+          laces: { color: "#f9fafb" },
+          swoosh: { color: "#f97316" },
+        },
+        text: "FRESH STEP",
+      }
+    );
+  };
 
   const handleGetSuggestion = async () => {
     if (!prompt.trim()) {
@@ -31,16 +110,9 @@ export const AIAssistant = ({ onApplySuggestion, productName }: AIAssistantProps
 
     setIsLoading(true);
     try {
-      const { data, error } = await supabase.functions.invoke("ai-design-suggestions", {
-        body: {
-          prompt: prompt.trim(),
-          productName: productName || "sneaker",
-        },
-      });
-
-      if (error) throw error;
-
-      setSuggestion(data.suggestion);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+      const generated = generateSuggestion(prompt.trim());
+      setSuggestion(generated);
       toast({
         title: "AI Suggestion Generated!",
         description: "Review the suggestion below",
